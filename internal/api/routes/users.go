@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -52,10 +53,10 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 	//TODO: email verification (smtp)
 	createUserQuery := `
 		INSERT INTO Users(name, email, password_hash, created_at, last_online, is_verified)
-		VALUES ($1, $2, $3, NOW(), NOW(), TRUE)
+		VALUES ($1, $2, $3, NOW(), NOW(), $4)
 		RETURNING usrID, name, email, created_at;
 	`
-	err = h.db.QueryRow(r.Context(), createUserQuery, req.Name, req.Email, string(hashedBytes)).Scan(
+	err = h.db.QueryRow(r.Context(), createUserQuery, req.Name, req.Email, string(hashedBytes), true).Scan( // NOT safe
 		&user.ID, &user.Name, &user.Email, &user.CreatedAt,
 	)
 
@@ -158,4 +159,86 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	api.JSON(w, http.StatusAccepted, map[string]interface{}{
 		"message": "Logged In!",
 	})
+}
+
+// GET /api/user/<id>/info/<type>
+func (h *UserHandler) GetUserInfo(w http.ResponseWriter, r *http.Request) {
+	idParam := r.PathValue("id")
+	userId, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid user id format")
+		return
+	}
+	typeParam := r.PathValue("type")
+
+	var u = model.User{
+		ID: userId,
+	}
+	var getUserInfoQuery string
+
+	switch typeParam {
+	case "name":
+		{
+			getUserInfoQuery = `
+				SELECT name
+				FROM Users
+				WHERE usrID=$1;
+			`
+			err = h.db.QueryRow(r.Context(), getUserInfoQuery, u.ID).Scan(
+				&u.Name,
+			)
+			break
+		}
+	case "desc":
+		{
+			getUserInfoQuery = `
+				SELECT description
+				FROM Users
+				WHERE usrID=$1;
+			`
+			err = h.db.QueryRow(r.Context(), getUserInfoQuery, u.ID).Scan(
+				&u.Description,
+			)
+			break
+		}
+	case "more":
+		{
+			getUserInfoQuery = `
+				SELECT name, description, created_at, last_online
+				FROM Users
+				WHERE usrID=$1;
+			`
+			err = h.db.QueryRow(r.Context(), getUserInfoQuery, u.ID).Scan(
+				&u.Name, &u.Description, &u.CreatedAt, &u.LastOnline,
+			)
+			break
+		}
+	default:
+		{
+			api.Error(w, http.StatusBadRequest, "wrong user info type request")
+			return
+		}
+	}
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			api.Error(w, http.StatusNotFound, "a user with this id does not exist")
+			return
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			log.Printf("DB PG Error: code %s, message %s", pgErr.Code, pgErr.Message)
+		}
+
+		log.Printf("SELECT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"user": u,
+	})
+
+	return
 }

@@ -3,8 +3,8 @@ CREATE TABLE IF NOT EXISTS Users (
     email VARCHAR(256) NOT NULL UNIQUE,
     password_hash VARCHAR(256) NOT NULL,
     
-    name VARCHAR(128),
-    description VARCHAR(1024),
+    name VARCHAR(128) DEFAULT 'User',
+    description VARCHAR(1024) DEFAULT '',
 
     is_verified BOOLEAN DEFAULT FALSE,
 
