@@ -33,6 +33,28 @@ CREATE TABLE IF NOT EXISTS Projects (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS Folders (
+    fldID BIGSERIAL PRIMARY KEY,
+    prjID BIGINT NOT NULL REFERENCES Projects(prjID),
+
+    parent_fldID BIGINT REFERENCES Folders(fldID) ON DELETE RESTRICT,
+
+    slug VARCHAR(256) NOT NULL,
+    name VARCHAR(256) NOT NULL,
+    description VARCHAR(512),
+
+    desc_artID BIGINT,
+    position INTEGER NOT NULL DEFAULT 0,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ,
+
+    CONSTRAINT folders_desc_art_uniq UNIQUE (desc_artID),
+
+    CONSTRAINT folders_slug_uniq UNIQUE NULLS NOT DISTINCT (prjID, parent_fldID, slug)
+);
+
 CREATE TABLE IF NOT EXISTS Tags (
     tgID BIGSERIAL PRIMARY KEY,
     prjID BIGINT REFERENCES Projects(prjID),
@@ -50,7 +72,8 @@ CREATE TABLE IF NOT EXISTS Tags (
 CREATE TABLE IF NOT EXISTS Articles (
     artID BIGSERIAL PRIMARY KEY,
     prjID BIGINT REFERENCES Projects(prjID),
-    
+    fldID BIGINT REFERENCES Folders(fldID) ON DELETE RESTRICT,
+
     slug VARCHAR(256) NOT NULL,
     title VARCHAR(512) NOT NULL,
     
@@ -61,6 +84,11 @@ CREATE TABLE IF NOT EXISTS Articles (
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     deleted_at TIMESTAMPTZ DEFAULT NULL
 );
+
+ALTER TABLE Folders
+ADD CONSTRAINT fk_fld_art_ref
+FOREIGN KEY (desc_artID)
+REFERENCES Articles(artID);
 
 CREATE TABLE IF NOT EXISTS Article_Revisions (
     artRID BIGSERIAL PRIMARY KEY,
