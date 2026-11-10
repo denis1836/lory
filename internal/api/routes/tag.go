@@ -73,3 +73,47 @@ func (h *TagsHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	return
 }
+
+// POST /api/tag/add/to/article
+func (h *NewTagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
+	var tta model.TagToArtcle
+	if err := json.NewDecoder(r.Body).Decode(&tta); err != nil {
+		api.Error(w, http.StatusBadRequest, "wrong JSON format")
+		return
+	}
+
+	if tta.TagID == 0 || tta.ArticleID == 0 {
+		api.Error(w, http.StatusBadRequest, "missing fields")
+		return
+	}
+
+	addTagToArticleQuery := `
+		INSERT INTO Article_Tags(artID, tgID)
+		VALUES($1, $2);
+	`
+
+	err := h.db.QueryRow(r.Context(), addTagToArticleQuery, tta.ArticleID, tta.TagID).Scan()
+	if err != nil {
+		var PgErr *pgconn.PgError
+		
+		if errors.As(err, &pgErr) {
+            switch pgErr.Code {
+            case "23503":
+                api.Error(w, http.StatusBadRequest, "referenced article or tag does not exist")
+                return
+            case "23505":
+                api.Error(w, http.StatusConflict, "tag is already added to this article")
+                return
+            }
+
+		log.Printf("INSERT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	api.JSON(w, http.StatusCreated, map[string]interface{}{
+		"message": "tag added to article",
+	})
+
+	return
+}

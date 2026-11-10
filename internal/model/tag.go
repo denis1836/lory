@@ -11,3 +11,8 @@ type Tag struct {
 	IsGlobal    bool      `json:"global"`
 	CreatedAt   time.Time `json:"created_at"`
 }
+
+type TagToArticle struct {
+	TagID     uint64 `json:"tag_id"`
+	ArticleID uint64 `json:"article_id"`
+}
