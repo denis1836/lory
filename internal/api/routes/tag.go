@@ -75,8 +75,8 @@ func (h *TagsHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/tag/add/to/article
-func (h *NewTagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
-	var tta model.TagToArtcle
+func (h *TagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
+	var tta model.TagToArticle
 	if err := json.NewDecoder(r.Body).Decode(&tta); err != nil {
 		api.Error(w, http.StatusBadRequest, "wrong JSON format")
 		return
@@ -94,7 +94,7 @@ func (h *NewTagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request)
 
 	err := h.db.QueryRow(r.Context(), addTagToArticleQuery, tta.ArticleID, tta.TagID).Scan()
 	if err != nil {
-		var PgErr *pgconn.PgError
+		var pgErr *pgconn.PgError
 		
 		if errors.As(err, &pgErr) {
             switch pgErr.Code {
@@ -105,6 +105,7 @@ func (h *NewTagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request)
                 api.Error(w, http.StatusConflict, "tag is already added to this article")
                 return
             }
+		}
 
 		log.Printf("INSERT DB ERROR: %v", err)
 		api.Error(w, http.StatusInternalServerError, "database error")
@@ -117,3 +118,55 @@ func (h *NewTagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request)
 
 	return
 }
+// GET /api/tag/get/all
+func (h *TagsHandler) GetArticlesByTags(w http.ResponseWriter, r *http.Request) {
+	var tag model.Tag
+	if err := json.NewDecoder(r.Body).Decode(&tag); err != nil {
+		api.Error(w, http.StatusBadRequest, "wron JSON format")
+		return
+	}
+	var arts []model.Article
+	
+	getArticlesByTagsQuery := `
+		SELECT artID, Title 
+		FROM Article_Tags
+		WHERE tgID = $1;
+	`
+
+	rows, err := h.db.Query(r.Context(), getArticlesByTagsQuery, tag.ID)
+	if err != nil {
+		log.Printf("SELECT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var a model.Article
+		err := rows.Scan(
+			&a.ID,
+			&a.Title,
+		)
+		if err != nil {
+			log.Printf("SCAN ERROR: %v", err)
+			api.Error(w, http.StatusInternalServerError, "scanning error")
+			return
+		}
+		arts = append(arts, a)
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Printf("ROWS ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "rows error")
+		return
+	}
+
+	if arts == nil {
+		arts = []model.Article{}
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"articles": arts,
+	})
+}
+
