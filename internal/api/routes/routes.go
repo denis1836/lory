@@ -26,18 +26,23 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 	//GET
 	r.Get("/api/health", HealthHandler(db))
 
+	r.Get("/api/user/{id}/info/{type}", userHandler.GetUserInfo)
+
+	r.Get("/api/article/{id}", articleHandler.GetArticleById, authMiddleware)
+	r.Get("/api/article/{id}/{hash}", articleHandler.GetArticleByIdAndHash, authMiddleware)
+	r.Get("/api/article/{id}/contributors", articleHandler.GetArticleContributors, authMiddleware)
+
+	r.Get("/api/articles/list/all", articleHandler.GetAllArticlesList)
+
 	//POST
 	r.Post("/api/user/register", userHandler.Register)
 	r.Post("/api/user/login", userHandler.Login)
-	r.Get("/api/user/{id}/info/{type}", userHandler.GetUserInfo)
 
 	r.Post("/api/project/create", projectHandler.Create, authMiddleware)
 
-	r.Post("/api/article/create", articleHandler.Create, authMiddleware)
-	r.Get("/api/article/{id}", articleHandler.GetArticleById, authMiddleware)
-	r.Get("/api/article/{id}/{hash}", articleHandler.GetArticleByIdAndHash)
-	r.Get("/api/article/{id}/contributors", articleHandler.GetArticleContributors)
+	r.Post("/api/tag/create", tagHandler.Create, authMiddleware)
 
-	r.Post("/api/tag/create", tagHandler.Create)
+	r.Post("/api/article/create", articleHandler.Create, authMiddleware)
+
 	return r
 }
