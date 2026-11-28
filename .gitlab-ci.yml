@@ -1,0 +1,20 @@
+stages:
+  - lint
+  - test
+  - build
+
+variables:
+  GO_VERSION: "1.26.0"
+  GOMODCACHE: "$CI_PROJECT_DIR/.gomodcache"
+  GOCACHE: "$CI_PROJECT_DIR/.gocache"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .gomodcache/
+    - .gocache/
+
+include:
+  - local: ".gitlab/lint.yml"
+  - local: ".gitlab/test.yml"
+  - local: ".gitlab/build.yml"

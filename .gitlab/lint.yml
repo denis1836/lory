@@ -1,0 +1,15 @@
+lint_and_vet:
+  stage: lint
+  image: golang:${GO_VERSION}-alpine
+  variables:
+    CGO_ENABLED: "0"
+  script:
+    - go mod verify
+    - UNFORMATTED=$(gofmt -l .)
+    - |
+      if [ -n "$UNFORMATTED" ]; then
+        echo "These files require formatting:"
+        echo "$UNFORMATTED"
+        exit 1
+      fi
+    - go vet ./...

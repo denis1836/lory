@@ -1,0 +1,11 @@
+build_binary:
+  stage: build
+  image: golang:${GO_VERSION}-alpine
+  variables:
+    CGO_ENABLED: "0"
+  script:
+    - go build -o lory ./cmd/lory
+  artifacts:
+    paths:
+      - lory
+    expire_in: 1 day
