@@ -29,7 +29,7 @@ func (h *TagsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var tag model.Tag
 
 	if err := json.NewDecoder(r.Body).Decode(&tag); err != nil {
-		api.Error(w, http.StatusBadRequest, "wront JSON format")
+		api.Error(w, http.StatusBadRequest, "wrong JSON format")
 		return
 	}
 
@@ -75,6 +75,7 @@ func (h *TagsHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/tag/add/to/article
+// add tag to an article
 func (h *TagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
 	var tta model.TagToArticle
 	if err := json.NewDecoder(r.Body).Decode(&tta); err != nil {
@@ -95,16 +96,16 @@ func (h *TagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
 	err := h.db.QueryRow(r.Context(), addTagToArticleQuery, tta.ArticleID, tta.TagID).Scan()
 	if err != nil {
 		var pgErr *pgconn.PgError
-		
+
 		if errors.As(err, &pgErr) {
-            switch pgErr.Code {
-            case "23503":
-                api.Error(w, http.StatusBadRequest, "referenced article or tag does not exist")
-                return
-            case "23505":
-                api.Error(w, http.StatusConflict, "tag is already added to this article")
-                return
-            }
+			switch pgErr.Code {
+			case "23503":
+				api.Error(w, http.StatusBadRequest, "referenced article or tag does not exist")
+				return
+			case "23505":
+				api.Error(w, http.StatusConflict, "tag is already added to this article")
+				return
+			}
 		}
 
 		log.Printf("INSERT DB ERROR: %v", err)
@@ -118,15 +119,17 @@ func (h *TagsHandler) AddTagToArticle(w http.ResponseWriter, r *http.Request) {
 
 	return
 }
+
 // GET /api/tag/get/all
+// list all articles with this tag
 func (h *TagsHandler) GetArticlesByTags(w http.ResponseWriter, r *http.Request) {
 	var tag model.Tag
 	if err := json.NewDecoder(r.Body).Decode(&tag); err != nil {
-		api.Error(w, http.StatusBadRequest, "wron JSON format")
+		api.Error(w, http.StatusBadRequest, "wrong JSON format")
 		return
 	}
 	var arts []model.Article
-	
+
 	getArticlesByTagsQuery := `
 		SELECT artID, Title 
 		FROM Article_Tags
@@ -169,4 +172,3 @@ func (h *TagsHandler) GetArticlesByTags(w http.ResponseWriter, r *http.Request) 
 		"articles": arts,
 	})
 }
-
