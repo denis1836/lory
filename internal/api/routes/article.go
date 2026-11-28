@@ -306,18 +306,19 @@ func (h *ArticleHandler) GetArticleRevDiff(w http.ResponseWriter, r *http.Reques
 // GET /api/articles/list/all
 // lists all articles
 
-//TODO: more filtering options, filtering by project etc.
-func(h *ArticleHandler) GetAllArticlesList(w http.ResponseWriter, r *http.Request) {
+// TODO: more filtering options, filtering by project etc.
+func (h *ArticleHandler) GetAllArticlesList(w http.ResponseWriter, r *http.Request) {
 	var articles []model.Article
 
 	getArticlesListQuery := `
-		SELECT prjID, artID, title, LEFT(content, 200) AS content, created_by
+		SELECT prjID, artID, title, LEFT(content, 200) AS content, created_by, created_at, updated_at
 		FROM Articles
-		WHERE deleted_at == NULL;
+		WHERE deleted_at IS NULL;
 	`
 
 	rows, err := h.db.Query(r.Context(), getArticlesListQuery)
 	if err != nil {
+		log.Printf("DB ERROR: %v", err)
 		api.Error(w, http.StatusInternalServerError, "database error")
 		return
 	}
@@ -326,7 +327,7 @@ func(h *ArticleHandler) GetAllArticlesList(w http.ResponseWriter, r *http.Reques
 	for rows.Next() {
 		var a model.Article
 		err := rows.Scan(
-			&a.ID, &a.Title, &a.Content, a.CreatedBy,
+			&a.ProjectID, &a.ID, &a.Title, &a.Content, &a.CreatedBy, &a.CreatedAt, &a.UpdatedAt,
 		)
 		if err != nil {
 			log.Printf("SCAN ERROR: %v", err)
@@ -349,7 +350,6 @@ func(h *ArticleHandler) GetAllArticlesList(w http.ResponseWriter, r *http.Reques
 	api.JSON(w, http.StatusOK, map[string]interface{}{
 		"articles": articles,
 	})
-
 
 	return
 }
