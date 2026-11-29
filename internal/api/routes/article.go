@@ -158,10 +158,65 @@ func (h *ArticleHandler) GetArticleById(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// GET /api/article/<id>/history/<args>
+// GET /api/article/<id>/history
 // gets a list off revs based on the given arguments
 func (h *ArticleHandler) GetArticleRevisionsHistory(w http.ResponseWriter, r *http.Request) {
+	idParam := r.PathValue("id")
+	articleID, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid article id format")
+		return
+	}
+
+	var artRevs []model.ArticleRevision
+
+	getArticleRevisionsHistoryQuery := `
+		SELECT artRID, usrID, rev_num, title, content, content_hash, message, created_at
+		FROM Article_Revisions
+		WHERE artID = $1
+		ORDER BY created_at DESC;
+	`
+
+	rows, err := h.db.Query(r.Context(), getArticleRevisionsHistoryQuery, articleID)
+	if err != nil {
+		log.Printf("DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var ar model.ArticleRevision
+		var contentHashBytes []byte
+		err := rows.Scan(
+			&ar.ID, &ar.UserID, &ar.RevisionNumber, &ar.Title, &ar.Content, &contentHashBytes, &ar.Message, &ar.CreatedAt,
+		)
+		ar.ContentHash = hex.EncodeToString(contentHashBytes)
+
+		if err != nil {
+			log.Printf("SCAN ERROR: %v", err)
+			api.Error(w, http.StatusInternalServerError, "scanning error")
+			return
+		}
+		artRevs = append(artRevs, ar)
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Printf("ROWS ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "rows error")
+		return
+	}
+
+	if artRevs == nil {
+		artRevs = []model.ArticleRevision{}
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"article_revisions": artRevs,
+	})
+
 	return
+
 }
 
 // GET /api/article/<id>/<hash>

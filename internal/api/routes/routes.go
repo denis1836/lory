@@ -30,6 +30,7 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 
 	r.Get("/api/article/{id}", articleHandler.GetArticleById, authMiddleware)
 	r.Get("/api/article/{id}/{hash}", articleHandler.GetArticleByIdAndHash, authMiddleware)
+	r.Get("/api/article/{id}/history", articleHandler.GetArticleRevisionsHistory, authMiddleware)
 	r.Get("/api/article/{id}/contributors", articleHandler.GetArticleContributors, authMiddleware)
 
 	r.Get("/api/articles/list/all", articleHandler.GetAllArticlesList)
