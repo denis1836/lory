@@ -286,11 +286,116 @@ func (h *ArticleHandler) GetArticleByIdAndHash(w http.ResponseWriter, r *http.Re
 // POST /api/article/edit/<id>
 // edit article based on the latest rev
 func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request) {
+	idParam := r.PathValue("id")
+	articleID, err := strconv.ParseUint(idParam, 10, 64)
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid article id format")
+		return
+	}
+
+	var nart model.Article
+	var user, ok = middleware.GetUser(r.Context())
+	if !ok {
+		api.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&nart); err != nil {
+		api.Error(w, http.StatusBadRequest, "wrong JSON format")
+		return
+	}
+
+	if nart.Title == "" || nart.ProjectID == 0 {
+		api.Error(w, http.StatusBadRequest, "missing fields")
+		return
+	}
+
+	lar := model.ArticleRevision{ID: articleID}
+	getLatestArticleRevisionQuery := `
+		SELECT artRID, artID, usrID, rev_num, title, content, content_hash, message, created_at
+		FROM Article_Revisions
+		WHERE artID = $1
+		ORDER BY created_at DESC
+		LIMIT 1;
+	`
+	var contentHashBytes []byte
+	err = h.db.QueryRow(r.Context(), getLatestArticleRevisionQuery, articleID).Scan(
+		&lar.ID,
+		&lar.UserID,
+		&lar.RevisionNumber,
+		&lar.Title,
+		&lar.Content,
+		&contentHashBytes,
+		&lar.Message,
+		&lar.CreatedAt,
+	)
+	lar.ContentHash = hex.EncodeToString(contentHashBytes)
+	if err != nil {
+		log.Printf("SCAN ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "scanning error")
+		return
+	}
+
+	nArtHash := sha256.Sum256([]byte(nart.Title + nart.Content))
+
+	nArtRev := model.ArticleRevision{
+		ArticleID:      lar.ArticleID,
+		UserID:         uint64(user.ID),
+		RevisionNumber: lar.RevisionNumber + 1,
+		Title:          nart.Title,
+		Content:        nart.Content,
+		Message:        "Update " + lar.Title,
+	}
+	insertNewArticleRevisionQuery := `
+		INSERT INTO Article_Revisions(artID, usrID, rev_num, title, content, content_hash, message)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING artRID, created_at;
+	`
+	err = h.db.QueryRow(r.Context(), insertNewArticleRevisionQuery,
+		nArtRev.ArticleID,
+		nArtRev.UserID,
+		nArtRev.RevisionNumber,
+		nArtRev.Title,
+		nArtRev.Content,
+		nArtHash,
+		nArtRev.Message,
+	).Scan(
+		&nArtRev.ID,
+		&nArtRev.CreatedAt,
+	)
+
+	if err != nil {
+		log.Printf("INSERT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	var art model.Article
+	updateArticleQuery := `
+		UPDATE Articles
+		SET title = $1, content = $2, updated_at = NOW()
+		WHERE artID = $4;
+	`
+	err = h.db.QueryRow(r.Context(), updateArticleQuery,
+		nArtRev.Title,
+		nArtRev.Content,
+		nArtRev.UserID,
+	).Scan(
+		&art.ID, &art.CreatedAt, &art.UpdatedAt,
+	)
+
+	api.JSON(w, http.StatusCreated, map[string]interface{}{
+		"message": "article edited",
+		"article": art,
+		"art_rev": nArtRev,
+	})
+
 	return
 }
 
 // POST /api/article/edit/<id>/info
 // info to display in ui while editing
+// do we even need this???
 func (h *ArticleHandler) GetArticleEditInfo(w http.ResponseWriter, r *http.Request) {
 	return
 }
