@@ -305,7 +305,7 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if nart.Title == "" || nart.ProjectID == 0 {
+	if nart.Title == "" || nart.ID == 0 {
 		api.Error(w, http.StatusBadRequest, "missing fields")
 		return
 	}
@@ -321,6 +321,7 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 	var contentHashBytes []byte
 	err = h.db.QueryRow(r.Context(), getLatestArticleRevisionQuery, articleID).Scan(
 		&lar.ID,
+		&lar.ArticleID,
 		&lar.UserID,
 		&lar.RevisionNumber,
 		&lar.Title,
@@ -340,7 +341,7 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 
 	nArtRev := model.ArticleRevision{
 		ArticleID:      lar.ArticleID,
-		UserID:         uint64(user.ID),
+		UserID:         user.ID,
 		RevisionNumber: lar.RevisionNumber + 1,
 		Title:          nart.Title,
 		Content:        nart.Content,
@@ -357,7 +358,7 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		nArtRev.RevisionNumber,
 		nArtRev.Title,
 		nArtRev.Content,
-		nArtHash,
+		nArtHash[:],
 		nArtRev.Message,
 	).Scan(
 		&nArtRev.ID,
@@ -374,12 +375,12 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 	updateArticleQuery := `
 		UPDATE Articles
 		SET title = $1, content = $2, updated_at = NOW()
-		WHERE artID = $4;
+		WHERE artID = $3;
 	`
 	err = h.db.QueryRow(r.Context(), updateArticleQuery,
 		nArtRev.Title,
 		nArtRev.Content,
-		nArtRev.UserID,
+		nArtRev.ArticleID,
 	).Scan(
 		&art.ID, &art.CreatedAt, &art.UpdatedAt,
 	)

@@ -19,7 +19,7 @@ type contextKey string
 const userContextKey contextKey = "user_context_key"
 
 type UserContext struct {
-	ID int
+	ID uint64
 }
 
 func Authenticate(db *pgxpool.Pool, cfg *config.Config) func(http.Handler) http.Handler {
