@@ -5,7 +5,7 @@ lint_and_vet:
     CGO_ENABLED: "0"
   script:
     - go mod verify
-    - UNFORMATTED=$(gofmt -l .)
+    - UNFORMATTED=$(find . -name "*.go" -not -path "./.gomodcache/*" -not -path "./vendor/*" | xargs gofmt -l)
     - |
       if [ -n "$UNFORMATTED" ]; then
         echo "These files require formatting:"
