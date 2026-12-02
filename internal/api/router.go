@@ -30,6 +30,18 @@ func (r *Router) Post(path string, handler http.HandlerFunc, middlewares ...Midd
 	r.handle("POST", path, handler, middlewares...)
 }
 
+func (r *Router) Query(path string, handler http.HandlerFunc, middlewares ...Middleware) {
+	r.handle("QUERY", path, handler, middlewares...)
+}
+
+func (r *Router) Patch(path string, handler http.HandlerFunc, middlewares ...Middleware) {
+	r.handle("PATCH", path, handler, middlewares...)
+}
+
+func (r *Router) Delete(path string, handler http.HandlerFunc, middlewares ...Middleware) {
+	r.handle("DELETE", path, handler, middlewares...)
+}
+
 func (r *Router) Static(dir string) {
 	r.mux.Handle("GET /", http.FileServer(http.Dir(dir)))
 }
