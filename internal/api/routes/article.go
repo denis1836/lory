@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"time"
 	"log"
 	"net/http"
 	"strconv"
@@ -293,19 +294,19 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	var nart model.Article
+	var inArtR model.ArticleRevision
 	var user, ok = middleware.GetUser(r.Context())
 	if !ok {
 		api.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&nart); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&inArtR); err != nil {
 		api.Error(w, http.StatusBadRequest, "wrong JSON format")
 		return
 	}
 
-	if nart.Title == "" || nart.ID == 0 {
+	if inArtR.Title == "" || inArtR.ArticleID == 0 {
 		api.Error(w, http.StatusBadRequest, "missing fields")
 		return
 	}
@@ -337,15 +338,15 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	nArtHash := sha256.Sum256([]byte(nart.Title + nart.Content))
+	nArtHash := sha256.Sum256([]byte(inArtR.Title + inArtR.Content + string(user.ID) + time.Now().String()))
 
 	nArtRev := model.ArticleRevision{
 		ArticleID:      lar.ArticleID,
 		UserID:         user.ID,
 		RevisionNumber: lar.RevisionNumber + 1,
-		Title:          nart.Title,
-		Content:        nart.Content,
-		Message:        "Update " + lar.Title,
+		Title:          inArtR.Title,
+		Content:        inArtR.Content,
+		Message:        inArtR.Message,
 	}
 	insertNewArticleRevisionQuery := `
 		INSERT INTO Article_Revisions(artID, usrID, rev_num, title, content, content_hash, message)
@@ -375,7 +376,8 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 	updateArticleQuery := `
 		UPDATE Articles
 		SET title = $1, content = $2, updated_at = NOW()
-		WHERE artID = $3;
+		WHERE artID = $3
+		RETURNING artID, created_at, updated_at;
 	`
 	err = h.db.QueryRow(r.Context(), updateArticleQuery,
 		nArtRev.Title,
