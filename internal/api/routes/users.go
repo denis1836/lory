@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log"
@@ -175,7 +176,7 @@ func (h *UserHandler) GetUserInfo(w http.ResponseWriter, r *http.Request) {
 		ID: userId,
 	}
 	var getUserInfoQuery string
-
+	var lArtRev model.ArticleRevision
 	switch typeParam {
 	case "name":
 		{
@@ -194,7 +195,7 @@ func (h *UserHandler) GetUserInfo(w http.ResponseWriter, r *http.Request) {
 			getUserInfoQuery = `
 				SELECT description
 				FROM Users
-				WHERE usrID=$1;
+				WHERE usrID = $1;
 			`
 			err = h.db.QueryRow(r.Context(), getUserInfoQuery, u.ID).Scan(
 				&u.Description,
@@ -204,14 +205,35 @@ func (h *UserHandler) GetUserInfo(w http.ResponseWriter, r *http.Request) {
 	case "more":
 		{
 			getUserInfoQuery = `
-				SELECT name, description, created_at, last_online
+				SELECT name, email, description, created_at, last_online
 				FROM Users
-				WHERE usrID=$1;
+				WHERE usrID = $1;
 			`
 			err = h.db.QueryRow(r.Context(), getUserInfoQuery, u.ID).Scan(
-				&u.Name, &u.Description, &u.CreatedAt, &u.LastOnline,
+				&u.Name, &u.Email, &u.Description, &u.CreatedAt, &u.LastOnline,
 			)
 			break
+		}
+	case "last-article-contribution":
+		{
+			var contentHashBytes []byte
+			getUsersLastArticleContributionQuery := `
+				SELECT artRID, artID, usrID, content_hash, created_at
+				FROM Article_Revisions
+				WHERE usrID = $1
+				ORDER BY created_at DESC
+				LIMIT 1;
+			`
+			err = h.db.QueryRow(r.Context(), getUsersLastArticleContributionQuery, u.ID).Scan(
+				&lArtRev.ID, &lArtRev.ArticleID, &lArtRev.UserID, &contentHashBytes, &lArtRev.CreatedAt,
+			)
+			lArtRev.ContentHash = hex.EncodeToString(contentHashBytes)
+
+			api.JSON(w, http.StatusOK, map[string]interface{}{
+				"art_rev": lArtRev,
+			})
+
+			return
 		}
 	default:
 		{
