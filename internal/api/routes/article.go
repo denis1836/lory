@@ -393,7 +393,6 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-
 	api.JSON(w, http.StatusCreated, map[string]interface{}{
 		"message": "article edited",
 		"article": art,
