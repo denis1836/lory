@@ -338,7 +338,7 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	nArtHash := sha256.Sum256([]byte(inArtR.Title + inArtR.Content + string(user.ID) + time.Now().String()))
+	nArtHash := sha256.Sum256([]byte(inArtR.Title + inArtR.Content + strconv.FormatUint(user.ID, 10) + time.Now().String()))
 
 	nArtRev := model.ArticleRevision{
 		ArticleID:      lar.ArticleID,
@@ -386,6 +386,13 @@ func (h *ArticleHandler) EditArticleById(w http.ResponseWriter, r *http.Request)
 	).Scan(
 		&art.ID, &art.CreatedAt, &art.UpdatedAt,
 	)
+
+	if err != nil {
+		log.Printf("UPDATE DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
 
 	api.JSON(w, http.StatusCreated, map[string]interface{}{
 		"message": "article edited",
