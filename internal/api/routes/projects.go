@@ -73,3 +73,51 @@ func (h *ProjectHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	return
 }
+
+// GET /api/projects/all
+// lists all projects
+func (h *ProjectHandler) GetAll(w http.ResponseWriter, r *http.Request) {
+	var prjs []model.Project
+
+	getAllProjectsListQuery := `
+		SELECT prjID, usrId, name, description, created_at
+		FROM Projects;
+	`
+
+	rows, err := h.db.Query(r.Context(), getAllProjectsListQuery)
+	if err != nil {
+		log.Printf("DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var p model.Project
+		err := rows.Scan(
+			&p.ID, &p.OwnerUserID, &p.Name, &p.Description, &p.CreatedAt,
+		)
+		if err != nil {
+			log.Printf("SCAN ERROR: %v", err)
+			api.Error(w, http.StatusInternalServerError, "scanning error")
+			return
+		}
+		prjs = append(prjs, p)
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Printf("ROWS ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "rows error")
+		return
+	}
+
+	if prjs == nil {
+		prjs = []model.Project{}
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"projects": prjs,
+	})
+
+	return
+}
