@@ -28,14 +28,15 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 
 	r.Get("/api/user/{id}/info/{type}", userHandler.GetUserInfo)
 
-	r.Get("/api/projects/all", projectHandler.GetAll)
+	r.Get("/api/projects/all", projectHandler.GetAll, authMiddleware)
+	r.Get("/api/project/{id}/info/{type}", projectHandler.GetProjectInfo, authMiddleware)
 
 	r.Get("/api/article/{id}", articleHandler.GetArticleById, authMiddleware)
 	r.Get("/api/article/{id}/{hash}", articleHandler.GetArticleByIdAndHash, authMiddleware)
 	r.Get("/api/article/{id}/history", articleHandler.GetArticleRevisionsHistory, authMiddleware)
 	r.Get("/api/article/{id}/contributors", articleHandler.GetArticleContributors, authMiddleware)
 
-	r.Get("/api/articles/list/all", articleHandler.GetAllArticlesList)
+	r.Get("/api/articles/list/all", articleHandler.GetAllArticlesList, authMiddleware)
 
 	//POST
 	r.Post("/api/user/register", userHandler.Register)

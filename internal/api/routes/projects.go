@@ -5,7 +5,9 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -117,6 +119,89 @@ func (h *ProjectHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 
 	api.JSON(w, http.StatusOK, map[string]interface{}{
 		"projects": prjs,
+	})
+
+	return
+}
+
+// GET /api/project/<id>/info/<type>
+// fetches the requested info of the project
+func (h *ProjectHandler) GetProjectInfo(w http.ResponseWriter, r *http.Request) {
+	idParam := r.PathValue("id")
+	projectId, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid project id format")
+		return
+	}
+	typeParam := r.PathValue("type")
+	var p = model.Project{
+		ID: projectId,
+	}
+	var getProjectInfoQuery string
+
+	switch typeParam {
+	case "name":
+		{
+			getProjectInfoQuery = `
+				SELECT name
+				FROM Projects
+				WHERE prjID = $1;
+			`
+			err = h.db.QueryRow(r.Context(), getProjectInfoQuery, p.ID).Scan(
+				&p.Name,
+			)
+			break
+		}
+	case "desc":
+		{
+			getProjectInfoQuery = `
+				SELECT description
+				FROM Projects
+				WHERE prjID = $1;
+			`
+
+			err = h.db.QueryRow(r.Context(), getProjectInfoQuery, p.ID).Scan(
+				&p.Description,
+			)
+			break
+		}
+	case "more":
+		{
+			getProjectInfoQuery = `
+				SELECT name, usrID, description, created_at
+				FROM Projects
+				WHERE prjID = $1;
+			`
+			err = h.db.QueryRow(r.Context(), getProjectInfoQuery, p.ID).Scan(
+				&p.Name, &p.OwnerUserID, &p.Description, &p.CreatedAt,
+			)
+			break
+		}
+	default:
+		{
+			api.Error(w, http.StatusBadRequest, "wrong project info type request")
+			return
+		}
+	}
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			api.Error(w, http.StatusNotFound, "a project with this id does not exist")
+			return
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			log.Printf("DB PG Error: code %s, message %s", pgErr.Code, pgErr.Message)
+		}
+
+		log.Printf("SELECT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"project": p,
 	})
 
 	return
