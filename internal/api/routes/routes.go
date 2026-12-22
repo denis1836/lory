@@ -49,5 +49,8 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 	r.Post("/api/article/create", articleHandler.Create, authMiddleware)
 	r.Post("/api/article/edit/{id}", articleHandler.EditArticleById, authMiddleware)
 
+	//PATCH
+	r.Patch("/api/project/edit/{id}", projectHandler.EditProject, authMiddleware)
+
 	return r
 }

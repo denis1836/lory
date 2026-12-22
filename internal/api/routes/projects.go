@@ -206,3 +206,60 @@ func (h *ProjectHandler) GetProjectInfo(w http.ResponseWriter, r *http.Request) 
 
 	return
 }
+
+// PATCH /api/project/<id>/edit
+// updates the data of a project
+func (h *ProjectHandler) EditProject(w http.ResponseWriter, r *http.Request) {
+	idParam := r.PathValue("id")
+	projectId, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid project id format")
+		return
+	}
+	if err != nil {
+		api.Error(w, http.StatusBadRequest, "invalid project id format")
+		return
+	}
+
+	var p = model.Project{
+		ID: projectId,
+	}
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		api.Error(w, http.StatusBadRequest, "wrong JSON format")
+		return
+	}
+
+	if p.Name == "" || p.ID == 0 {
+		api.Error(w, http.StatusBadRequest, "missing fields")
+		return
+	}
+
+	editProjectQuery := `
+		UPDATE Projects SET
+			name = $1,
+			description = $2
+		WHERE prjID = $3
+		RETURNING prjID;
+	`
+
+	err = h.db.QueryRow(r.Context(), editProjectQuery, p.Name, p.Description, p.ID).Scan(&p.ID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			api.Error(w, http.StatusNotFound, "a project with this id doesn't exist")
+			return
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			log.Printf("DB PG Error: code %s, message %s", pgErr.Code, pgErr.Message)
+		}
+
+		log.Printf("UPDATE DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	api.JSON(w, http.StatusOK, map[string]interface{}{
+		"message": "project edited",
+	})
+}

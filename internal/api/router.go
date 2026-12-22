@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log"
 	"net/http"
 )
 
@@ -56,6 +57,7 @@ func (r *Router) handle(method, path string, handler http.Handler, localMiddlewa
 	finalHandler = chain(finalHandler, r.middlewares...)
 
 	pattern := method + " " + path
+	log.Printf("REGISTER ROUTE: %s", pattern)
 	r.mux.Handle(pattern, finalHandler)
 }
 
