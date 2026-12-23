@@ -19,7 +19,8 @@ type contextKey string
 const userContextKey contextKey = "user_context_key"
 
 type UserContext struct {
-	ID uint64
+	ID           uint64
+	SessionToken string
 }
 
 func Authenticate(db *pgxpool.Pool, cfg *config.Config) func(http.Handler) http.Handler {
@@ -85,6 +86,8 @@ func Authenticate(db *pgxpool.Pool, cfg *config.Config) func(http.Handler) http.
 				return
 			}
 
+			user.SessionToken = sessionToken
+
 			ctx := context.WithValue(r.Context(), userContextKey, &user)
 			r = r.WithContext(ctx)
 
@@ -97,6 +100,10 @@ func RequireAuth(mw func(http.Handler) http.Handler, next func(http.ResponseWrit
 	return func(w http.ResponseWriter, r *http.Request) {
 		mw(http.HandlerFunc(next)).ServeHTTP(w, r)
 	}
+}
+
+func WithUser(ctx context.Context, u UserContext) context.Context {
+	return context.WithValue(ctx, userContextKey, &u)
 }
 
 func GetUser(ctx context.Context) (UserContext, bool) {

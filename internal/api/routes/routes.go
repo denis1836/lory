@@ -26,6 +26,8 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 	//GET
 	r.Get("/api/health", HealthHandler(db))
 
+	r.Get("/logout", userHandler.Logout, authMiddleware)
+
 	r.Get("/api/user/{id}/info/{type}", userHandler.GetUserInfo)
 
 	r.Get("/api/projects/all", projectHandler.GetAll, authMiddleware)

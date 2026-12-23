@@ -17,6 +17,7 @@ import (
 
 	"lory/internal/api"
 	"lory/internal/config"
+	"lory/internal/middleware"
 	"lory/internal/model"
 	"lory/internal/utils"
 )
@@ -95,7 +96,11 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checkUserPasswordQuery := `SELECT usrID, password_hash FROM Users WHERE email=$1;`
+	checkUserPasswordQuery := `
+		SELECT usrID, password_hash 
+		FROM Users 
+		WHERE email = $1;
+	`
 	var lp model.LoginPasswordCheck
 	err := h.db.QueryRow(r.Context(), checkUserPasswordQuery, req.Email).Scan(
 		&lp.UserID, &lp.PasswordHash,
@@ -158,7 +163,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 
 	api.JSON(w, http.StatusAccepted, map[string]interface{}{
-		"message": "Logged In!",
+		"message": "logged in",
 	})
 }
 
@@ -263,4 +268,44 @@ func (h *UserHandler) GetUserInfo(w http.ResponseWriter, r *http.Request) {
 	})
 
 	return
+}
+
+// GET /logout
+// logs out user
+func (h *UserHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	user, ok := middleware.GetUser(r.Context())
+	if !ok || user.SessionToken == "" {
+		api.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	logoutUserQuery := `
+		DELETE FROM User_Sessions
+		WHERE usrID = $1 AND session_token = $2;
+	`
+
+	tag, err := h.db.Exec(r.Context(), logoutUserQuery, user.ID, user.SessionToken)
+	if err != nil {
+		log.Printf("LOGOUT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "logout error")
+		return
+	}
+
+	if tag.RowsAffected() == 0 {
+		api.Error(w, http.StatusBadRequest, "user with this id or session does not exist")
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "session_payload",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	api.JSON(w, http.StatusAccepted, map[string]interface{}{
+		"message": "logged out",
+	})
 }
