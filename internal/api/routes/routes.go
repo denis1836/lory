@@ -19,6 +19,7 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 	projectHandler := NewProjectHandler(db, cfg)
 	articleHandler := NewArticleHandler(db, cfg)
 	tagHandler := NewTagsHandler(db, cfg)
+	assetHandler := NewAssetHandler(db, cfg)
 
 	//HTML
 	r.Static("web-ui")
@@ -50,6 +51,8 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 
 	r.Post("/api/article/create", articleHandler.Create, authMiddleware)
 	r.Post("/api/article/edit/{id}", articleHandler.EditArticleById, authMiddleware)
+
+	r.Post("/api/assets/new", assetHandler.NewAsset, authMiddleware)
 
 	//PATCH
 	r.Patch("/api/project/edit/{id}", projectHandler.EditProject, authMiddleware)
