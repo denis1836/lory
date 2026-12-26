@@ -57,5 +57,8 @@ func InitRoutes(db *pgxpool.Pool, cfg *config.Config) *api.Router {
 	//PATCH
 	r.Patch("/api/project/edit/{id}", projectHandler.EditProject, authMiddleware)
 
+	//QUERY
+	r.Query("/api/assets/list", assetHandler.GetAssetList, authMiddleware)
+
 	return r
 }

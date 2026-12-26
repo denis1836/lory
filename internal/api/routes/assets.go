@@ -3,6 +3,7 @@ package routes
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -233,4 +234,87 @@ func storeAssetFile(
 		URL:      fmt.Sprintf("/media/uploads/assets/%s/%s", subdir, fileName),
 		FullPath: finalPath,
 	}, nil
+}
+
+// QUERY /api/assets/list
+// get the list of assets with a given query
+func (h *AssetsHandler) GetAssetList(w http.ResponseWriter, r *http.Request) {
+	var astQ model.Asset
+
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&astQ); err != nil && !errors.Is(err, io.EOF) {
+			api.Error(w, http.StatusBadRequest, "wrong JSON format")
+			return
+		}
+	}
+
+	var (
+		conditions []string
+		args       []any
+	)
+	addCond := func(expr string, val any) {
+		args = append(args, val)
+		conditions = append(conditions, fmt.Sprintf(expr, len(args)))
+	}
+
+	if astQ.ProjectID != 0 {
+		addCond("prjID = $%d", astQ.ProjectID)
+	}
+	if astQ.CreatorUserID != 0 {
+		addCond("usrID = $%d", astQ.CreatorUserID)
+	}
+	if astQ.AssetType != "" {
+		addCond("asset_type = $%d::ASSET_TYPE", astQ.AssetType)
+	}
+	if c := strings.TrimSpace(astQ.Comment); c != "" {
+		wildcardReplacer := strings.NewReplacer(
+			`\`, `\\`,
+			`%`, `\%`,
+			`_`, `\_`,
+		)
+		pattern := "%" + wildcardReplacer.Replace(c) + "%"
+		addCond(`comment ILIKE $%d ESCAPE '\'`, pattern)
+
+	}
+
+	query := `
+		SELECT astID, prjID, usrID, hash, asset_type, LEFT(comment, 100), created_at
+		FROM Assets
+	`
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY created_at DESC;"
+
+	rows, err := h.db.Query(r.Context(), query, args...)
+	if err != nil {
+		log.Printf("SEARCH SELECT DB ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	asts := make([]model.Asset, 0)
+	for rows.Next() {
+		var a model.Asset
+		err := rows.Scan(
+			&a.ID, &a.ProjectID, &a.CreatorUserID, &a.Hash, &a.AssetType, &a.Comment, &a.CreatedAt,
+		)
+		if err != nil {
+			log.Printf("SCAN ERROR: %v", err)
+			api.Error(w, http.StatusInternalServerError, "scanning error")
+			return
+		}
+		asts = append(asts, a)
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Printf("ROWS ERROR: %v", err)
+		api.Error(w, http.StatusInternalServerError, "rows error")
+		return
+	}
+
+	api.JSON(w, http.StatusOK, map[string]any{
+		"assets": asts,
+	})
 }
